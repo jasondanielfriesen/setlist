@@ -4,6 +4,10 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v10: Scrollbars, setlists and list improvements
+- The right-hand scroll indicator now only appears when a song is taller than the screen and actually scrolls. Songs that fit don't scroll or bounce, and the page behind never shows a scrollbar while a song is open.
+- **+ New setlist…** is now the first option in both "Add to setlist" menus (single song and batch select). It asks for a name, creates the setlist, and adds the song or selected songs to it.
+
 ## v9: Theme buttons and song view
 - Forest and Ember now follow Classic's look in both light and dark: unselected buttons are subtle, and only the selected view or setting is fully coloured (dark forest green in Forest, terracotta in Ember).
 - The song and setlist lists are fully hidden while a song is open, so nothing shows behind the page when scrolling or bouncing at the top or bottom. Scrolling a song no longer scrolls the list behind it.
