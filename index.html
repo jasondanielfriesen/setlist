@@ -10,10 +10,10 @@
 <style>
 :root{--font:-apple-system,system-ui,sans-serif;--bg:#fff;--fg:#111;--mut:#777;--card:#f0f0f3;--acc:#0a6cff;--btn:#f0f0f3;--btnfg:#0a6cff;--on:#0a6cff;--onfg:#fff;color-scheme:light}
 :root[data-t=dark]{--bg:#000;--fg:#eee;--mut:#999;--card:#1c1c1e;--acc:#4da3ff;--btn:#1c1c1e;--btnfg:#4da3ff;--on:#4da3ff;--onfg:#000;color-scheme:dark}
-:root[data-th=forest]{--bg:#f7f4ec;--fg:#1c2620;--mut:#6b766e;--card:#e8e6da;--acc:#1f5a3d;--btn:#1f4d37;--btnfg:#eaf4ec;--on:#5fae85;--onfg:#07200f}
-:root[data-th=forest][data-t=dark]{--bg:#0e1511;--fg:#e5ede7;--mut:#8a998f;--card:#18221c;--acc:#6cc497;--btn:#22513a;--btnfg:#e9f5ee;--on:#4fa275;--onfg:#04140b}
-:root[data-th=ember]{--bg:#fbf5ee;--fg:#2b1e17;--mut:#85705f;--card:#f1e5d6;--acc:#a8431f;--btn:#9a3f1e;--btnfg:#fff4ec;--on:#e0875a;--onfg:#1a0a03}
-:root[data-th=ember][data-t=dark]{--bg:#17100c;--fg:#f2e7dc;--mut:#a8927f;--card:#241913;--acc:#e08a5a;--btn:#8f3b1c;--btnfg:#fdf0e6;--on:#e08a5a;--onfg:#1a0a03}
+:root[data-th=forest]{--bg:#f7f4ec;--fg:#1c2620;--mut:#6b766e;--card:#e8e6da;--acc:#1f5a3d;--btn:#e8e6da;--btnfg:#1f5a3d;--on:#1f4d37;--onfg:#eaf4ec}
+:root[data-th=forest][data-t=dark]{--bg:#0e1511;--fg:#e5ede7;--mut:#8a998f;--card:#18221c;--acc:#6cc497;--btn:#18221c;--btnfg:#6cc497;--on:#2c6b4a;--onfg:#eef8f1}
+:root[data-th=ember]{--bg:#fbf5ee;--fg:#2b1e17;--mut:#85705f;--card:#f1e5d6;--acc:#a8431f;--btn:#f1e5d6;--btnfg:#a8431f;--on:#9a3f1e;--onfg:#fff4ec}
+:root[data-th=ember][data-t=dark]{--bg:#17100c;--fg:#f2e7dc;--mut:#a8927f;--card:#241913;--acc:#e08a5a;--btn:#241913;--btnfg:#e08a5a;--on:#b4532a;--onfg:#fff3ea}
 :root[data-t=dark][data-inv=on] canvas{filter:invert(1) hue-rotate(180deg)}
 .txt{white-space:pre-wrap;padding:max(60px,env(safe-area-inset-top)) 24px 90px;font-size:var(--fs,28px);line-height:1.5;max-width:820px;margin:0 auto}
 .row.d{padding-left:50px}.grip{position:absolute;left:0;top:0;bottom:0;width:46px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:24px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
@@ -22,6 +22,7 @@
 .row.sl.picked .cb{background:var(--on);border-color:var(--on)}
 #sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--card);border-radius:18px;box-shadow:0 4px 20px #0006;max-width:96vw}
 #sbar span{color:var(--mut);padding:0 6px}#sbar button:disabled{opacity:.4}#sbar [data-a=sbdel]{background:#b3261e;color:#fff}
+body.reading #main{visibility:hidden}
 #pb{position:fixed;inset:0;z-index:20;display:none}
 #pop{position:fixed;z-index:21;display:none;min-width:250px;max-width:min(380px,92vw);max-height:75vh;overflow:auto;background:var(--card);color:var(--fg);border-radius:16px;box-shadow:0 10px 36px #0007;padding:6px;font-size:calc(17px*var(--ui,1))}
 #pop.in{animation:pp .17s cubic-bezier(.2,.9,.3,1.15)}@keyframes pp{from{opacity:0;transform:scale(.8)}}
@@ -46,7 +47,7 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 .row{display:flex;flex-direction:column;padding:12px 4px;border-bottom:1px solid var(--card);position:relative}
 .row small,.mut{color:var(--mut)}
 .row button{position:absolute;right:0;top:8px}
-#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;transform:translateX(100%);transition:transform .25s;-webkit-overflow-scrolling:touch}
+#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;transform:translateX(100%);transition:transform .25s;-webkit-overflow-scrolling:touch}
 #reader.open{transform:none}
 #pages{position:relative;transition:opacity .15s;padding-bottom:env(safe-area-inset-bottom)}
 #bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
@@ -124,9 +125,10 @@ const use=id=>{let b=get(id);if(b.el._skip){delete pre[id];b=get(id)}return b};
 function warm(){const i=ctx.indexOf(cur),keep=[cur,ctx[i-1],ctx[i+1]].filter(Boolean);
  for(const k in pre)if(!keep.includes(k)){pre[k].el._x=1;delete pre[k]}
  keep.forEach(k=>{if(k!=cur)get(k,true)})}
+let rt;function closeReader(){clearTimeout(rt);document.body.classList.remove('reading');reader.classList.remove('open')}
 function show(id){cur=id;const b=use(id),el=b.el;
  if(box!==el){box.removeAttribute('id');box.replaceWith(el);box=el}
- el.removeAttribute('style');el.id='pages';reader.scrollTop=0;reader.classList.add('open');
+ el.removeAttribute('style');el.id='pages';reader.scrollTop=0;reader.classList.add('open');clearTimeout(rt);rt=setTimeout(()=>document.body.classList.add('reading'),320);
  b.done.then(()=>{if(cur==id&&box===el){loadAnn(id);warm()}})}
 // ---- finger-tracking swipe between songs ----
 let busy=false,T=null,D=null;
@@ -307,11 +309,11 @@ document.addEventListener('click',async e=>{
  else if(a=='undo')undo();
  else if(a=='done')setMode(null);
  else if(a=='song'){ctx=view.t=='pl'?pl().songs.filter(i=>songs.some(s=>s.id==i)):filtered().map(s=>s.id);show(d.id)}
- else if(a=='back'){cur=null;setMode(null);bar.classList.remove('show');reader.classList.remove('open')}
+ else if(a=='back'){cur=null;setMode(null);bar.classList.remove('show');closeReader()}
  else if(a=='opts')menu(t,[...extra(),['Edit song',()=>editor(sg())],
   ['Share song file',()=>{const s=sg();shareFile(s.text!=null?new File([s.text],cleanName(s.title)+'.txt',{type:'text/plain'}):new File([s.data],cleanName(s.title)+'.pdf',{type:'application/pdf'}))}],
   ['Add to setlist ›',()=>{menu(t,pls.length?pls.map(p=>[p.name,async()=>{if(!p.songs.includes(cur))p.songs.push(cur);await put('pls',p)}]):[['No setlists yet',()=>{}]]);return 'keep'}],
-  ['Delete song',async()=>{if(confirm('Delete this song?')){const id=cur;cur=null;reader.classList.remove('open');bar.classList.remove('show');await del('songs',id);await del('ann',id);for(const p of pls){p.songs=p.songs.filter(i=>i!=id);await put('pls',p)}await load();render()}}]]);
+  ['Delete song',async()=>{if(confirm('Delete this song?')){const id=cur;cur=null;closeReader();bar.classList.remove('show');await del('songs',id);await del('ann',id);for(const p of pls){p.songs=p.songs.filter(i=>i!=id);await put('pls',p)}await load();render()}}]]);
  else if(a=='newpl'){const n=prompt('Setlist name');if(n){await put('pls',{id:uid(),name:n,songs:[]});await load();render()}}
  else if(a=='pl'){view={t:'pl',id:d.id};render()}
  else if(a=='pick')picker(pl());
