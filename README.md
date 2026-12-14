@@ -4,6 +4,14 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v13: Menus and feedback
+- **Add tags** (Select mode and swipe-left on a song) now opens a pop-up menu like **Add to setlist**: tap an existing tag, or **+ New tag…**.
+- **Cancel** button added to the Select mode bar, next to Delete.
+- The back and ⋯ buttons in song view now use the theme's button style (rounded square, selected-button colours) in every theme and mode.
+- Tapping a song or setlist row now gives press feedback (the row highlights).
+- Naming a new setlist (from **+ New**, from either Add to setlist menu) and renaming a setlist now use a small pop-up next to the button instead of the system dialog.
+- **+ New tag…** added to the Tags dropdown at the top of the Songs list. New tags are kept even before any song uses them.
+
 ## v12: Reliable updates
 - Fixes updates not appearing on the iPad after uploading a new version: the app now downloads fresh copies straight from the server when it updates, instead of possibly re-saving the old ones from the browser's cache.
 - Each launch now also quietly checks for newer files and uses them on the next launch, even if the version number wasn't changed.
