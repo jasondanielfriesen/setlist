@@ -4,6 +4,11 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v8: Header polish
+- Main screens sit a little lower so the title and buttons clear the iPad's status-bar blur.
+- Header title is bottom-aligned with the buttons beside it.
+- The empty Songs screen now shows a working "+ New song" button instead of text pointing to a button that wasn't there, and says "No matching songs." when a search or tag filter has no results.
+
 ## v7: Faster swiping
 - The songs before and after the one you are reading are now rendered in the background, so a swipe starts instantly instead of waiting for the next PDF to draw.
 - Very long PDFs (more than 4 pages) are not pre-rendered, to save memory; they load on demand as before.
