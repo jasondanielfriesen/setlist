@@ -77,7 +77,7 @@ let db,songs=[],pls=[],view={t:'songs'},q='',tags=[],cur=null,ctx=[];
 const open=()=>new Promise(r=>{const o=indexedDB.open('setlist',2);o.onupgradeneeded=()=>{const d=o.result;['songs','pls','ann'].forEach(n=>d.objectStoreNames.contains(n)||d.createObjectStore(n,{keyPath:'id'}))};o.onsuccess=()=>{db=o.result;r()}});
 const tx=(s,m,f)=>new Promise((res,rej)=>{const t=db.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)});
 const put=(s,v)=>tx(s,'readwrite',o=>o.put(v)),del=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
-async function load(){songs=(await tx('songs','readonly',o=>o.getAll())).sort((a,b)=>a.title.localeCompare(b.title));pls=(await tx('pls','readonly',o=>o.getAll())).sort((a,b)=>a.name.localeCompare(b.name))}
+async function load(){bust();songs=(await tx('songs','readonly',o=>o.getAll())).sort((a,b)=>a.title.localeCompare(b.title));pls=(await tx('pls','readonly',o=>o.getAll())).sort((a,b)=>a.name.localeCompare(b.name))}
 // ---- views ----
 function filtered(){const n=q.toLowerCase();return songs.filter(s=>tags.every(t=>s.tags.includes(t))&&(!n||(s.title+' '+s.artist).toLowerCase().includes(n)))}
 const row=(s,x='')=>{const i=`<b>${esc(s.title)}</b><small>${esc([s.artist,...s.tags].filter(Boolean).join(' · '))}</small>`;
@@ -103,30 +103,42 @@ function render(){
 }
 // ---- reader ----
 let onReady=()=>{};const ready=()=>{const f=onReady;onReady=()=>{};f()};
-async function show(id){
- cur=id;const s=songs.find(x=>x.id==id);box.innerHTML='';reader.scrollTop=0;reader.classList.add('open');
- if(s.text!=null){box.innerHTML=`<div class="txt${s.mono?' mono':''}">${esc(s.text)}</div>`;ready();loadAnn(id);return}
- const pdf=await pdfjsLib.getDocument({data:s.data.slice(0)}).promise;
- const w=reader.clientWidth,dpr=Math.min(devicePixelRatio||1,2);
- for(let i=1;i<=pdf.numPages;i++){
-  const p=await pdf.getPage(i);if(cur!=id)return;
-  const sc=w/p.getViewport({scale:1}).width,v=p.getViewport({scale:sc*dpr}),c=document.createElement('canvas');
-  c.width=v.width;c.height=v.height;c.style.cssText=`width:${w}px;display:block`;box.appendChild(c);
-  await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
-  if(i==1)ready();
- }
- if(cur==id)loadAnn(id);
-}
+// song cache: current song plus its neighbours are rendered ahead of time
+const pre={};
+function bust(){for(const k in pre){pre[k].el._x=1;delete pre[k]}}
+function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>x.id==id);let f;const first=new Promise(r=>f=r);
+ const done=(async()=>{
+  if(s.text!=null){el.innerHTML=`<div class="txt${s.mono?' mono':''}">${esc(s.text)}</div>`;f();return}
+  const pdf=await pdfjsLib.getDocument({data:s.data.slice(0)}).promise;
+  if(isPre&&pdf.numPages>4){el._skip=1;f();return}
+  const w=reader.clientWidth,dpr=Math.min(devicePixelRatio||1,2);
+  for(let i=1;i<=pdf.numPages;i++){
+   const p=await pdf.getPage(i);if(el._x)return;
+   const sc=w/p.getViewport({scale:1}).width,v=p.getViewport({scale:sc*dpr}),c=document.createElement('canvas');
+   c.width=v.width;c.height=v.height;c.style.cssText=`width:${w}px;display:block`;el.appendChild(c);
+   await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(i==1)f()}
+ })().catch(()=>f());
+ return{el,first,done}}
+const get=(id,isPre)=>pre[id]||(pre[id]=build(id,isPre));
+const use=id=>{let b=get(id);if(b.el._skip){delete pre[id];b=get(id)}return b};
+function warm(){const i=ctx.indexOf(cur),keep=[cur,ctx[i-1],ctx[i+1]].filter(Boolean);
+ for(const k in pre)if(!keep.includes(k)){pre[k].el._x=1;delete pre[k]}
+ keep.forEach(k=>{if(k!=cur)get(k,true)})}
+function show(id){cur=id;const b=use(id),el=b.el;
+ if(box!==el){box.removeAttribute('id');box.replaceWith(el);box=el}
+ el.removeAttribute('style');el.id='pages';reader.scrollTop=0;reader.classList.add('open');
+ b.done.then(()=>{if(cur==id&&box===el){loadAnn(id);warm()}})}
 let busy=false;
 async function go(d){const i=ctx.indexOf(cur)+d;if(busy||i<0||i>=ctx.length)return;busy=true;
- const old=box,st=reader.scrollTop,nb=document.createElement('div');
+ const id=ctx[i],b=use(id),old=box,nb=b.el,st=reader.scrollTop;
  old.removeAttribute('id');old.style.transition='none';old.style.transform=`translateY(${-st}px)`;
- nb.id='pages';nb.style.cssText='position:absolute;top:0;left:0;width:100%;transform:translateX('+d*100+'%)';
- reader.appendChild(nb);box=nb;
- const rdy=new Promise(r=>onReady=r);show(ctx[i]);await Promise.race([rdy,sleep(2500)]);
- const tr='transform .34s cubic-bezier(.32,.72,0,1)';old.style.transition=nb.style.transition=tr;nb.offsetWidth;
+ nb.style.cssText='position:absolute;top:0;left:0;width:100%;transform:translateX('+d*100+'%)';nb.id='pages';
+ reader.appendChild(nb);box=nb;cur=id;reader.scrollTop=0;
+ await Promise.race([b.first,sleep(2500)]);
+ const tr='transform .32s cubic-bezier(.32,.72,0,1)';old.style.transition=nb.style.transition=tr;nb.offsetWidth;
  old.style.transform=`translate(${-d*100}%,${-st}px)`;nb.style.transform='translateX(0)';
- await sleep(360);old.remove();nb.style.cssText='';busy=false}
+ await sleep(340);old.remove();old.style.cssText='';nb.style.cssText='';busy=false;
+ b.done.then(()=>{if(cur==id){loadAnn(id);warm()}})}
 let x0,y0;
 reader.ontouchstart=e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY};
 reader.ontouchend=e=>{if(mode)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
@@ -304,6 +316,8 @@ $('#fp').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.valu
 let wl;const lock=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')lock()});
 document.addEventListener('touchend',lock,{once:true});lock();
+// rebuild cached pages if the screen width changes (e.g. rotating the iPad)
+let lw=innerWidth,rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(innerWidth==lw)return;lw=innerWidth;const id=cur,o=reader.classList.contains('open');bust();if(id&&o&&!busy)show(id)},300)});
 // ---- start ----
 (async()=>{await open();await load();render();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
