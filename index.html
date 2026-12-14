@@ -36,9 +36,9 @@
 #ed textarea{flex:1;font:inherit;padding:12px;border-radius:10px;border:0;background:var(--card);color:var(--fg);resize:none}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px var(--font);-webkit-tap-highlight-color:transparent}
-#main{zoom:var(--ui,1);max-width:760px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px 40px;animation:f .2s}
+#main{zoom:var(--ui,1);max-width:760px;margin:0 auto;padding:calc(max(12px,env(safe-area-inset-top)) + 16px) 16px 40px;animation:f .2s}
 @keyframes f{from{opacity:0;transform:translateY(6px)}}
-header{display:flex;align-items:center;gap:8px;margin:8px 0}header h1{flex:1;font-size:28px;margin:0}
+header{display:flex;align-items:flex-end;gap:8px;margin:8px 0}header h1{flex:1;font-size:28px;line-height:1.1;margin:0;padding-bottom:6px}
 button{font:inherit;background:var(--btn);color:var(--btnfg);border:0;border-radius:10px;padding:8px 12px}
 button.on{background:var(--on);color:var(--onfg)}
 .tabs,.chips,.bar2{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -46,7 +46,7 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 .row{display:flex;flex-direction:column;padding:12px 4px;border-bottom:1px solid var(--card);position:relative}
 .row small,.mut{color:var(--mut)}
 .row button{position:absolute;right:0;top:8px}
-#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;transform:translateX(100%);transition:transform .25s;-webkit-overflow-scrolling:touch}
+#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;transform:translateX(100%);transition:transform .25s;-webkit-overflow-scrolling:touch}
 #reader.open{transform:none}
 #pages{position:relative;transition:opacity .15s;padding-bottom:env(safe-area-inset-bottom)}
 #bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
@@ -85,7 +85,7 @@ const row=(s,x='')=>{const i=`<b>${esc(s.title)}</b><small>${esc([s.artist,...s.
 let selMode=false,picked=new Set();
 function sbar(){const b=$('#sbar'),n=picked.size,d=n?'':'disabled';b.style.display=selMode&&view.t=='songs'?'flex':'none';
  b.innerHTML=`<span>${n} selected</span><button data-a=selall>All</button><button data-a=sbtag ${d}>Add tags</button><button data-a=sbpl ${d}>Add to setlist</button><button data-a=sbdel ${d}>Delete</button>`}
-function list(){$('#list').innerHTML=filtered().map(s=>row(s)).join('')||'<p class=mut>No songs yet. Tap “Add PDFs”.</p>'}
+function list(){$('#list').innerHTML=filtered().map(s=>row(s)).join('')||(songs.length?'<p class=mut>No matching songs.</p>':'<p class=mut>No songs yet.</p><button data-a=add>+ New song</button>')}
 function render(){
  const v=view,m=$('#main');
  const tabs=`<div class=tabs id=tabrow>${tabsHtml()}</div>`;
@@ -106,7 +106,7 @@ let onReady=()=>{};const ready=()=>{const f=onReady;onReady=()=>{};f()};
 // song cache: current song plus its neighbours are rendered ahead of time
 const pre={};
 function bust(){for(const k in pre){pre[k].el._x=1;delete pre[k]}}
-function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>x.id==id);let f;const first=new Promise(r=>f=r);
+function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>x.id==id);let f;const first=new Promise(r=>f=r);first.then(()=>{el._ok=1});
  const done=(async()=>{
   if(s.text!=null){el.innerHTML=`<div class="txt${s.mono?' mono':''}">${esc(s.text)}</div>`;f();return}
   const pdf=await pdfjsLib.getDocument({data:s.data.slice(0)}).promise;
@@ -128,21 +128,39 @@ function show(id){cur=id;const b=use(id),el=b.el;
  if(box!==el){box.removeAttribute('id');box.replaceWith(el);box=el}
  el.removeAttribute('style');el.id='pages';reader.scrollTop=0;reader.classList.add('open');
  b.done.then(()=>{if(cur==id&&box===el){loadAnn(id);warm()}})}
-let busy=false;
-async function go(d){const i=ctx.indexOf(cur)+d;if(busy||i<0||i>=ctx.length)return;busy=true;
- const id=ctx[i],b=use(id),old=box,nb=b.el,st=reader.scrollTop;
- old.removeAttribute('id');old.style.transition='none';old.style.transform=`translateY(${-st}px)`;
- nb.style.cssText='position:absolute;top:0;left:0;width:100%;transform:translateX('+d*100+'%)';nb.id='pages';
- reader.appendChild(nb);box=nb;cur=id;reader.scrollTop=0;
- await Promise.race([b.first,sleep(2500)]);
- const tr='transform .32s cubic-bezier(.32,.72,0,1)';old.style.transition=nb.style.transition=tr;nb.offsetWidth;
- old.style.transform=`translate(${-d*100}%,${-st}px)`;nb.style.transform='translateX(0)';
- await sleep(340);old.remove();old.style.cssText='';nb.style.cssText='';busy=false;
- b.done.then(()=>{if(cur==id){loadAnn(id);warm()}})}
-let x0,y0;
-reader.ontouchstart=e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY};
-reader.ontouchend=e=>{if(mode)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
- if(Math.abs(dx)>90&&Math.abs(dy)<60)go(dx<0?1:-1);else if(Math.abs(dx)<10&&Math.abs(dy)<10)bar.classList.toggle('show')};
+// ---- finger-tracking swipe between songs ----
+let busy=false,T=null,D=null;
+const EASE='cubic-bezier(.22,.8,.3,1)',Wd=()=>reader.clientWidth;
+function dragStart(){D={old:box,st:reader.scrollTop,dir:0,nb:null,b:null}}
+function dragMove(dx){const d=D,dir=dx<0?1:-1;
+ if(dir!=d.dir){
+  if(d.nb){d.nb.remove();d.nb.style.cssText='';d.nb=d.b=null}
+  d.dir=dir;const i=ctx.indexOf(cur)+dir;
+  if(i>=0&&i<ctx.length){d.b=use(ctx[i]);d.nb=d.b.el;d.nb.style.cssText=`position:absolute;top:${d.st}px;left:0;width:100%`;reader.appendChild(d.nb)}}
+ const x=d.nb?dx:dx*.3;d.old.style.transition='none';d.old.style.transform=`translateX(${x}px)`;
+ if(d.nb){d.nb.style.transition='none';d.nb.style.transform=`translateX(${x+d.dir*Wd()}px)`}}
+async function dragEnd(dx,dt){const d=D;D=null;if(!d)return;busy=true;
+ const v=dx/Math.max(dt,1),W=Wd(),commit=!!d.nb&&-dx*d.dir>0&&(Math.abs(dx)>W*.33||Math.abs(v)>.45);
+ if(commit&&!d.nb._ok)await Promise.race([d.b.first,sleep(1200)]);
+ const dur=commit?Math.round(Math.max(160,Math.min(320,(W-Math.abs(dx))/Math.max(Math.abs(v),.8)))):260,tr=`transform ${dur}ms ${EASE}`;
+ d.old.style.transition=tr;d.old.style.transform=commit?`translateX(${-d.dir*W}px)`:'translateX(0)';
+ if(d.nb){d.nb.style.transition=tr;d.nb.style.transform=commit?'translateX(0)':`translateX(${d.dir*W}px)`}
+ await sleep(dur+20);
+ if(commit){const id=ctx[ctx.indexOf(cur)+d.dir];d.old.removeAttribute('id');d.old.remove();d.old.style.cssText='';
+  cur=id;d.nb.style.cssText='';d.nb.id='pages';box=d.nb;reader.scrollTop=0;d.b.done.then(()=>{if(cur==id){loadAnn(id);warm()}})}
+ else{d.old.style.cssText='';if(d.nb){d.nb.remove();d.nb.style.cssText=''}}
+ busy=false}
+reader.addEventListener('touchstart',e=>{T=null;if(mode||busy||e.touches.length!=1)return;
+ T={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now(),lock:window.visualViewport&&visualViewport.scale>1.02?'v':null}},{passive:true});
+reader.addEventListener('touchmove',e=>{if(!T)return;
+ if(e.touches.length>1){T=null;if(D)dragEnd(0,1);return}
+ const dx=e.touches[0].clientX-T.x,dy=e.touches[0].clientY-T.y;
+ if(!T.lock){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;T.lock=Math.abs(dx)>Math.abs(dy)*1.2?'h':'v';if(T.lock=='h')dragStart()}
+ if(T.lock=='h'){e.preventDefault();if(dx)dragMove(dx)}},{passive:false});
+reader.addEventListener('touchend',e=>{const t=T;T=null;if(!t)return;
+ if(t.lock=='h')dragEnd(e.changedTouches[0].clientX-t.x,Date.now()-t.t);
+ else if(!t.lock)bar.classList.toggle('show')});
+reader.addEventListener('touchcancel',()=>{T=null;if(D)dragEnd(0,1)});
 // ---- helpers ----
 function sheet(title,items){const s=$('#sheet'),d=s.firstElementChild;d.innerHTML=`<b>${esc(title)}</b>`;
  items.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{s.style.display='none';f()};d.appendChild(b)});
