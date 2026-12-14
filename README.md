@@ -1,15 +1,59 @@
 Hey all! For full disclosure I built this in Claude (just the chatbot, not in Claude Code). I had used several different free/paid iPad lyrics apps, but couldn't seem to find one that ticked all my boxes. Here's a PWA that works in offline  mode, so that you can always have access to your songs. Feature suggestions are welcome but not guaranteed as this is a (very) casual project and no promises are made as to how long-term I will maintain it.
 
-Update List:
+# Setlist: Changelog
 
-v6: "Add batch select: tag, add to setlist, delete"
+An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
-v5: "Rename playlists to setlists, add drag reorder, gapless swipe"
+## v7: Faster swiping
+- The songs before and after the one you are reading are now rendered in the background, so a swipe starts instantly instead of waiting for the next PDF to draw.
+- Very long PDFs (more than 4 pages) are not pre-rendered, to save memory; they load on demand as before.
+- Pages are rebuilt automatically if the screen width changes (for example when rotating the iPad).
 
-v4: "Add settings, themes, fonts, tag dropdown and popover menus"
+## v6: Batch select
+- **Select** button on the Songs screen: tap songs to tick them, or **All** to tick everything currently showing (works with search and tag filters).
+- Bottom action bar for the selected songs: **Add tags**, **Add to setlist**, **Delete**.
+- Menus opened near the bottom of the screen now pop up above their button.
 
-v3: "Add annotations and PDF-to-text conversion"
+## v5: Setlists, reordering, gapless swipe
+- "Playlists" renamed to **Setlists** throughout the app.
+- **Drag to reorder** songs inside a setlist using the ≡ handle. Order saves automatically and drives swipe order.
+- **Gapless swiping:** the next song loads alongside the current one and both slide together, with no blank gap.
 
-v2: "Add dark mode and typed lyrics"
+## v4: Menus, tags, settings, themes
+- Song options (⋯) now open as a popover anchored to the button instead of a bottom sheet.
+- **Tags dropdown** on the same row as Songs / Setlists. Multi-select, and a song must have all selected tags. Selected tags show as removable chips.
+- **Tag picker** when adding or editing tags and when importing PDFs: existing tags are listed and narrow as you type, and new tags can be created.
+- **Edit song** is a single screen (title, artist, tags, and lyrics for typed songs).
+- Quick slide transition between songs (replaced the fade).
+- **Settings menu** (⋯ on the main screens): appearance (Auto / Light / Dark), theme, font, song text size, interface size, and PDF dark-mode inversion.
+- Larger, higher-contrast back and ⋯ buttons in song view, scaling with interface size.
+- **Fonts:** System (San Francisco), Inter, Atkinson Hyperlegible, Literata, Lexend (all open-source except the system font).
+- **Themes**, each with light and dark: Classic, Forest (dark green buttons), Ember.
 
-v1: "Initial release"
+## v3: Annotations and PDF-to-text
+- **Annotate** any song: pen, highlighter, text notes, eraser, undo, and a Scroll mode to move around while annotating. Notes are stored separately from the songs.
+- **Convert to editable text** (PDF songs): extracts the text, keeps chord spacing in a monospace font, and opens the editor so it can be reviewed before saving as a new song.
+
+## v2: Dark mode and typed lyrics
+- Light and dark mode, with PDF pages inverted in dark mode (switchable).
+- **New song** asks each time: import PDF(s) or write lyrics. Typed songs show as large wrapped text and can be edited.
+
+## v1: First build
+- Offline PWA: caches the app and pdf.js, stores songs in the browser's database.
+- Songs list with search and tag filters; playlists view.
+- Import PDFs (multiple at once); songs open full screen with tap-to-show back and options controls.
+- Swipe left/right to move between songs in the current list.
+- Screen stays on while the app is open.
+- Share a song file, or share a playlist as a small file listing titles only (no PDFs); import matches titles against songs on the device and reports any missing.
+
+## Known limitations
+- Songs, tags, setlists and annotations live only on the device. Keep original PDFs in Files, Drive or Nextcloud.
+- Annotations are not included when sharing a song or setlist.
+- On typed songs, changing the font or text size moves the text but not the notes drawn on it.
+- A new font downloads the first time it is selected, so choose it while online.
+
+## Shelved ideas
+- Full-library backup: Export / Import all songs, typed lyrics, tags, setlists and annotations as one file.
+- Saved zoom level per song.
+- Sync PDFs from Google Drive or Nextcloud.
+- Home-screen icon.
