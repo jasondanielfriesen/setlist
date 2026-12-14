@@ -16,6 +16,12 @@
 :root[data-th=ember][data-t=dark]{--bg:#17100c;--fg:#f2e7dc;--mut:#a8927f;--card:#241913;--acc:#e08a5a;--btn:#8f3b1c;--btnfg:#fdf0e6;--on:#e08a5a;--onfg:#1a0a03}
 :root[data-t=dark][data-inv=on] canvas{filter:invert(1) hue-rotate(180deg)}
 .txt{white-space:pre-wrap;padding:max(60px,env(safe-area-inset-top)) 24px 90px;font-size:var(--fs,28px);line-height:1.5;max-width:820px;margin:0 auto}
+.row.d{padding-left:50px}.grip{position:absolute;left:0;top:0;bottom:0;width:46px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:24px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.row.lift{background:var(--card);box-shadow:0 8px 24px #0006;border-radius:12px;z-index:3}
+.row.sl{padding-left:50px}.cb{position:absolute;left:10px;top:50%;margin-top:-13px;width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--onfg)}
+.row.sl.picked .cb{background:var(--on);border-color:var(--on)}
+#sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--card);border-radius:18px;box-shadow:0 4px 20px #0006;max-width:96vw}
+#sbar span{color:var(--mut);padding:0 6px}#sbar button:disabled{opacity:.4}#sbar [data-a=sbdel]{background:#b3261e;color:#fff}
 #pb{position:fixed;inset:0;z-index:20;display:none}
 #pop{position:fixed;z-index:21;display:none;min-width:250px;max-width:min(380px,92vw);max-height:75vh;overflow:auto;background:var(--card);color:var(--fg);border-radius:16px;box-shadow:0 10px 36px #0007;padding:6px;font-size:calc(17px*var(--ui,1))}
 #pop.in{animation:pp .17s cubic-bezier(.2,.9,.3,1.15)}@keyframes pp{from{opacity:0;transform:scale(.8)}}
@@ -55,13 +61,14 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 <div id="sheet"><div></div></div>
 <div id="ed"></div>
 <div id="pb" data-a="unpop"></div><div id="pop"></div>
+<div id="sbar"></div>
 <div id="tools"><button data-a=m data-m=p>✎ Pen</button><button data-a=m data-m=h>Highlight</button><button data-a=m data-m=t>Text</button><button data-a=m data-m=e>Erase</button><button data-a=m data-m=s>✋ Scroll</button><button data-a=undo>Undo</button><button data-a=done class=on>Done</button></div>
 <input id="f" type="file" accept="application/pdf" multiple hidden>
 <input id="fp" type="file" accept=".json,application/json" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const $=s=>document.querySelector(s),reader=$('#reader'),box=$('#pages'),bar=$('#bar');
+const $=s=>document.querySelector(s),reader=$('#reader'),bar=$('#bar');let box=$('#pages');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -73,22 +80,26 @@ const put=(s,v)=>tx(s,'readwrite',o=>o.put(v)),del=(s,k)=>tx(s,'readwrite',o=>o.
 async function load(){songs=(await tx('songs','readonly',o=>o.getAll())).sort((a,b)=>a.title.localeCompare(b.title));pls=(await tx('pls','readonly',o=>o.getAll())).sort((a,b)=>a.name.localeCompare(b.name))}
 // ---- views ----
 function filtered(){const n=q.toLowerCase();return songs.filter(s=>tags.every(t=>s.tags.includes(t))&&(!n||(s.title+' '+s.artist).toLowerCase().includes(n)))}
-const row=(s,x='')=>`<div class=row data-a=song data-id=${s.id}><b>${esc(s.title)}</b><small>${esc([s.artist,...s.tags].filter(Boolean).join(' · '))}</small>${x}</div>`;
+const row=(s,x='')=>{const i=`<b>${esc(s.title)}</b><small>${esc([s.artist,...s.tags].filter(Boolean).join(' · '))}</small>`;
+ return selMode&&!x?`<div class="row sl${picked.has(s.id)?' picked':''}" data-a=selrow data-id=${s.id}><span class=cb>${picked.has(s.id)?'✓':''}</span>${i}</div>`:`<div class="row${x?' d':''}" data-a=song data-id=${s.id}>${i}${x}</div>`};
+let selMode=false,picked=new Set();
+function sbar(){const b=$('#sbar'),n=picked.size,d=n?'':'disabled';b.style.display=selMode&&view.t=='songs'?'flex':'none';
+ b.innerHTML=`<span>${n} selected</span><button data-a=selall>All</button><button data-a=sbtag ${d}>Add tags</button><button data-a=sbpl ${d}>Add to setlist</button><button data-a=sbdel ${d}>Delete</button>`}
 function list(){$('#list').innerHTML=filtered().map(s=>row(s)).join('')||'<p class=mut>No songs yet. Tap “Add PDFs”.</p>'}
 function render(){
  const v=view,m=$('#main');
  const tabs=`<div class=tabs id=tabrow>${tabsHtml()}</div>`;
  const hd=(t,b)=>`<header><h1>${t}</h1>${b}</header>`;
  if(v.t=='songs'){
-  m.innerHTML=hd('Songs','<button data-a=add>+ New song</button><button data-a=settings>⋯</button>')+tabs+`<input id=q placeholder=Search value="${esc(q)}"><div id=list></div>`;
+  m.innerHTML=hd('Songs',selMode?'<button data-a=selmode class=on>Done</button>':'<button data-a=add>+ New song</button><button data-a=selmode>Select</button><button data-a=settings>⋯</button>')+tabs+`<input id=q placeholder=Search value="${esc(q)}"><div id=list></div>`;
   list();$('#q').oninput=e=>{q=e.target.value;list()};
  }else if(v.t=='pls'){
-  m.innerHTML=hd('Playlists','<button data-a=newpl>+ New</button><button data-a=impl>Import</button><button data-a=settings>⋯</button>')+tabs+(pls.map(p=>`<div class=row data-a=pl data-id=${p.id}><b>${esc(p.name)}</b><small>${p.songs.length} songs</small></div>`).join('')||'<p class=mut>No playlists yet.</p>');
+  m.innerHTML=hd('Setlists','<button data-a=newpl>+ New</button><button data-a=impl>Import</button><button data-a=settings>⋯</button>')+tabs+(pls.map(p=>`<div class=row data-a=pl data-id=${p.id}><b>${esc(p.name)}</b><small>${p.songs.length} songs</small></div>`).join('')||'<p class=mut>No setlists yet.</p>');
  }else{
   const p=pls.find(x=>x.id==v.id);
-  m.innerHTML=`<header><button data-a=tab data-v=pls>‹</button><h1>${esc(p.name)}</h1></header><div class=bar2><button data-a=pick>Add songs</button><button data-a=shpl>Share</button><button data-a=ren>Rename</button><button data-a=delpl>Delete</button></div>`+p.songs.map(id=>songs.find(s=>s.id==id)).filter(Boolean).map(s=>row(s,`<button data-a=rm data-id=${s.id}>✕</button>`)).join('');
+  m.innerHTML=`<header><button data-a=tab data-v=pls>‹</button><h1>${esc(p.name)}</h1></header><div class=bar2><button data-a=pick>Add songs</button><button data-a=shpl>Share</button><button data-a=ren>Rename</button><button data-a=delpl>Delete</button></div>`+p.songs.map(id=>songs.find(s=>s.id==id)).filter(Boolean).map(s=>row(s,`<span class=grip data-g>≡</span><button data-a=rm data-id=${s.id}>✕</button>`)).join('');
  }
- m.style.animation='none';m.offsetHeight;m.style.animation='';
+ m.style.animation='none';m.offsetHeight;m.style.animation='';m.style.paddingBottom=selMode&&v.t=='songs'?'110px':'';sbar();
 }
 // ---- reader ----
 let onReady=()=>{};const ready=()=>{const f=onReady;onReady=()=>{};f()};
@@ -106,11 +117,16 @@ async function show(id){
  }
  if(cur==id)loadAnn(id);
 }
-async function go(d){const i=ctx.indexOf(cur)+d;if(i<0||i>=ctx.length)return;
- box.style.transition='transform .16s ease-in,opacity .16s';box.style.transform=`translateX(${-d*35}%)`;box.style.opacity=0;await sleep(150);
- box.style.transition='none';box.style.transform=`translateX(${d*35}%)`;
- const go2=()=>{box.offsetWidth;box.style.transition='transform .3s cubic-bezier(.32,.72,0,1),opacity .22s';box.style.transform='none';box.style.opacity=1};
- onReady=go2;setTimeout(ready,2500);show(ctx[i])}
+let busy=false;
+async function go(d){const i=ctx.indexOf(cur)+d;if(busy||i<0||i>=ctx.length)return;busy=true;
+ const old=box,st=reader.scrollTop,nb=document.createElement('div');
+ old.removeAttribute('id');old.style.transition='none';old.style.transform=`translateY(${-st}px)`;
+ nb.id='pages';nb.style.cssText='position:absolute;top:0;left:0;width:100%;transform:translateX('+d*100+'%)';
+ reader.appendChild(nb);box=nb;
+ const rdy=new Promise(r=>onReady=r);show(ctx[i]);await Promise.race([rdy,sleep(2500)]);
+ const tr='transform .34s cubic-bezier(.32,.72,0,1)';old.style.transition=nb.style.transition=tr;nb.offsetWidth;
+ old.style.transform=`translate(${-d*100}%,${-st}px)`;nb.style.transform='translateX(0)';
+ await sleep(360);old.remove();nb.style.cssText='';busy=false}
 let x0,y0;
 reader.ontouchstart=e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY};
 reader.ontouchend=e=>{if(mode)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
@@ -120,7 +136,7 @@ function sheet(title,items){const s=$('#sheet'),d=s.firstElementChild;d.innerHTM
  items.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{s.style.display='none';f()};d.appendChild(b)});
  const c=document.createElement('button');c.textContent='Cancel';c.onclick=()=>s.style.display='none';d.appendChild(c);s.style.display='flex'}
 function picker(p){const s=$('#sheet'),d=s.firstElementChild;
- d.innerHTML='<b>Songs in playlist</b>'+songs.map(x=>`<label><input type=checkbox value=${x.id} ${p.songs.includes(x.id)?'checked':''} style="width:auto"> ${esc(x.title)}</label>`).join('')+'<button id=ok class=on>Done</button>';
+ d.innerHTML='<b>Songs in setlist</b>'+songs.map(x=>`<label><input type=checkbox value=${x.id} ${p.songs.includes(x.id)?'checked':''} style="width:auto"> ${esc(x.title)}</label>`).join('')+'<button id=ok class=on>Done</button>';
  $('#ok').onclick=async()=>{const on=[...d.querySelectorAll('input:checked')].map(i=>i.value);
   p.songs=[...p.songs.filter(i=>on.includes(i)),...on.filter(i=>!p.songs.includes(i))];await put('pls',p);s.style.display='none';render()};
  s.style.display='flex'}
@@ -136,14 +152,15 @@ function applyTheme(){const g=(k,d)=>localStorage[k]||d,p=g('theme','auto'),d=p=
  h.style.setProperty('--fs',(+g('fs',28))+'px');h.style.setProperty('--ui',+g('ui',1));h.style.setProperty('--font',f[1])}
 matchMedia('(prefers-color-scheme:dark)').onchange=applyTheme;applyTheme();
 let PI=[];
-function pop(a,html,k){const p=$('#pop'),r=a.getBoundingClientRect(),right=r.left>innerWidth/2;p.innerHTML=html;p.dataset.k=k||'';$('#pb').style.display=p.style.display='block';
- p.style.top=r.bottom+8+'px';p.style.right=right?Math.max(8,innerWidth-r.right)+'px':'auto';p.style.left=right?'auto':Math.max(8,r.left)+'px';p.style.transformOrigin=right?'top right':'top left';
+function pop(a,html,k){const p=$('#pop'),r=a.getBoundingClientRect(),right=r.left>innerWidth/2,up=r.top>innerHeight*.55;p.innerHTML=html;p.dataset.k=k||'';$('#pb').style.display=p.style.display='block';
+ p.style.top=up?'auto':r.bottom+8+'px';p.style.bottom=up?innerHeight-r.top+8+'px':'auto';
+ p.style.right=right?Math.max(8,innerWidth-r.right)+'px':'auto';p.style.left=right?'auto':Math.max(8,r.left)+'px';p.style.transformOrigin=(up?'bottom ':'top ')+(right?'right':'left');
  p.classList.remove('in');void p.offsetWidth;p.classList.add('in')}
 const unpop=()=>{$('#pop').style.display=$('#pb').style.display='none'};
 function menu(a,items){PI=items;pop(a,items.map((x,i)=>`<button class=it data-a=pi data-i=${i}>${esc(x[0])}</button>`).join(''))}
 const allTags=()=>[...new Set(songs.flatMap(s=>s.tags))].sort((a,b)=>a.localeCompare(b));
 const tagsHtml=()=>allTags().map(x=>`<button class="it ${tags.includes(x)?'sel':''}" data-a=tagsel data-t="${esc(x)}">${esc(x)}${tags.includes(x)?' ✓':''}</button>`).join('')||'<div class=ph>No tags yet</div>';
-function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Playlists</button>`+(v.t=='songs'?`<button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
+function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Setlists</button>`+(v.t=='songs'?`<button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
 function refTags(){const r=$('#tabrow');if(r)r.innerHTML=tabsHtml();if($('#list'))list();const p=$('#pop');if(p.style.display=='block'&&p.dataset.k=='tags')p.innerHTML=tagsHtml()}
 function settingsHtml(){const g=(k,d)=>localStorage[k]||d,seg=(k,o,c)=>`<div class=seg>${o.map(([v,l])=>`<button data-a=set data-k=${k} data-v=${v} class="${c==v?'on':''}">${l}</button>`).join('')}</div>`;
  return `<div class=ph>Appearance</div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']],g('theme','auto'))}<div class=ph>Theme</div>${seg('th',Object.entries(THEMES),g('th','classic'))}<div class=ph>Font</div>`
@@ -208,25 +225,49 @@ function tagField(host,sel){
   if(b.dataset.x!=null)sel.splice(sel.indexOf(b.dataset.x),1);else if(b.dataset.s!=null){sel.push(b.dataset.s);$('#ti').value=''}draw()};
  $('#ti').oninput=draw;$('#ti').onkeydown=e=>{if(e.key=='Enter'||e.key==','){e.preventDefault();const v=$('#ti').value.trim();if(v&&!sel.includes(v)){sel.push(v);$('#ti').value=''}draw()}};
  draw()}
-function editor(s,o={}){const e=$('#ed'),b=o.batch;s=s||(b?{tags:[]}:{id:uid(),title:'',artist:'',tags:[],text:''});
+function editor(s,o={}){const e=$('#ed'),b=o.batch||o.addTags;s=s||(b?{tags:[]}:{id:uid(),title:'',artist:'',tags:[],text:''});
  const txt=!b&&s.text!=null,sel=[...s.tags];
- e.innerHTML=(b?`<b>Tags for ${b.length} song${b.length>1?'s':''} (optional)</b>`:`<input id=et placeholder=Title value="${esc(s.title)}"><input id=ea placeholder="Artist / band" value="${esc(s.artist)}">`)
+ e.innerHTML=(b?`<b>${o.addTags?'Add tags to':'Tags for'} ${b.length} song${b.length>1?'s':''}${o.addTags?'':' (optional)'}</b>`:`<input id=et placeholder=Title value="${esc(s.title)}"><input id=ea placeholder="Artist / band" value="${esc(s.artist)}">`)
   +`<div id=tf></div>`+(txt?`<textarea id=ex placeholder="Lyrics…" ${s.mono?'wrap=off style="font-family:ui-monospace,Menlo,monospace"':''}>${esc(s.text)}</textarea>`:'<div style="flex:1"></div>')
   +`<div class=bar2><button id=ec>Cancel</button><button id=es class=on>Save</button></div>`;
  e.style.display='flex';tagField($('#tf'),sel);$('#ec').onclick=()=>e.style.display='none';
  $('#es').onclick=async()=>{
-  if(b){for(const f of b)await put('songs',{id:uid(),title:f.name.replace(/\.pdf$/i,''),artist:'',tags:[...sel],data:f.buf})}
+  if(o.addTags){for(const id of b){const x=songs.find(z=>z.id==id);if(x){x.tags=[...new Set([...x.tags,...sel])];await put('songs',x)}}selMode=false;picked.clear()}
+  else if(b){for(const f of b)await put('songs',{id:uid(),title:f.name.replace(/\.pdf$/i,''),artist:'',tags:[...sel],data:f.buf})}
   else{const t=$('#et').value.trim();if(!t)return alert('Add a title first');Object.assign(s,{title:t,artist:$('#ea').value.trim(),tags:[...sel]});if(txt)s.text=$('#ex').value;await put('songs',s)}
   e.style.display='none';await load();render();if(!b&&cur==s.id&&reader.classList.contains('open'))show(s.id)}}
+// ---- drag to reorder ----
+let lastDrag=0;
+document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('[data-g]');if(!g)return;
+ const row=g.closest('.row'),host=row.parentElement,z=+(localStorage.ui||1);
+ e.preventDefault();g.setPointerCapture(e.pointerId);row.classList.add('lift');
+ const grab=e.clientY-row.getBoundingClientRect().top;let y=e.clientY;
+ const mid=n=>{const b=n.getBoundingClientRect();return b.top+b.height/2};
+ const upd=()=>{row.style.transform='none';
+  for(;;){const c=y-grab+row.getBoundingClientRect().height/2,pv=row.previousElementSibling,nx=row.nextElementSibling;
+   if(pv&&pv.classList.contains('d')&&c<mid(pv))host.insertBefore(row,pv);
+   else if(nx&&nx.classList.contains('d')&&c>mid(nx))host.insertBefore(nx,row);else break}
+  row.style.transform=`translateY(${(y-grab-row.getBoundingClientRect().top)/z}px)`};
+ const iv=setInterval(()=>{if(y<90)scrollBy(0,-14);else if(y>innerHeight-90)scrollBy(0,14);upd()},16);
+ g.onpointermove=ev=>{y=ev.clientY};
+ g.onpointerup=g.onpointercancel=async()=>{clearInterval(iv);g.onpointermove=g.onpointerup=g.onpointercancel=null;
+  row.classList.remove('lift');row.style.transform='';lastDrag=Date.now();
+  const p=pls.find(x=>x.id==view.id);if(p){p.songs=[...host.querySelectorAll('.row.d')].map(r=>r.dataset.id);await put('pls',p)}}});
 // ---- actions ----
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,d=t.dataset;
+ if(e.target.closest('[data-g]')||Date.now()-lastDrag<400)return;const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,d=t.dataset;
  const pl=()=>pls.find(x=>x.id==view.id),sg=()=>songs.find(x=>x.id==cur);
- if(a=='tab'){view={t:d.v};render()}
+ if(a=='tab'){view={t:d.v};selMode=false;picked.clear();render()}
  else if(a=='tagmenu')pop(t,tagsHtml(),'tags');
  else if(a=='tagsel'){const i=tags.indexOf(d.t);i<0?tags.push(d.t):tags.splice(i,1);refTags()}
  else if(a=='untag'){tags=tags.filter(x=>x!=d.t);refTags()}
  else if(a=='unpop')unpop();
+ else if(a=='selmode'){selMode=!selMode;picked.clear();render()}
+ else if(a=='selrow'){picked.has(d.id)?picked.delete(d.id):picked.add(d.id);list();sbar()}
+ else if(a=='selall'){const f=filtered().map(x=>x.id),all=f.every(i=>picked.has(i));f.forEach(i=>all?picked.delete(i):picked.add(i));list();sbar()}
+ else if(a=='sbtag')editor(null,{addTags:[...picked]});
+ else if(a=='sbpl')menu(t,pls.length?pls.map(p=>[p.name,async()=>{const ids=songs.filter(x=>picked.has(x.id)).map(x=>x.id);p.songs=[...p.songs,...ids.filter(i=>!p.songs.includes(i))];await put('pls',p);selMode=false;picked.clear();render()}]):[['No setlists yet',()=>{}]]);
+ else if(a=='sbdel'){const n=picked.size;if(confirm(`Delete ${n} song${n>1?'s':''}? This can’t be undone.`)){for(const id of picked){await del('songs',id);await del('ann',id)}for(const p of pls){p.songs=p.songs.filter(i=>!picked.has(i));await put('pls',p)}selMode=false;picked.clear();await load();render()}}
  else if(a=='pi'){const x=PI[d.i][1]();if(x!=='keep')unpop()}
  else if(a=='settings')pop(t,settingsHtml(),'set');
  else if(a=='set'){localStorage[d.k]=d.v;if(d.k=='font'&&d.v!='system')document.fonts.load("16px '"+FONTS[d.v][0]+"'");applyTheme();$('#pop').innerHTML=settingsHtml()}
@@ -239,14 +280,14 @@ document.addEventListener('click',async e=>{
  else if(a=='back'){cur=null;setMode(null);bar.classList.remove('show');reader.classList.remove('open')}
  else if(a=='opts')menu(t,[...extra(),['Edit song',()=>editor(sg())],
   ['Share song file',()=>{const s=sg();shareFile(s.text!=null?new File([s.text],cleanName(s.title)+'.txt',{type:'text/plain'}):new File([s.data],cleanName(s.title)+'.pdf',{type:'application/pdf'}))}],
-  ['Add to playlist ›',()=>{menu(t,pls.length?pls.map(p=>[p.name,async()=>{if(!p.songs.includes(cur))p.songs.push(cur);await put('pls',p)}]):[['No playlists yet',()=>{}]]);return 'keep'}],
+  ['Add to setlist ›',()=>{menu(t,pls.length?pls.map(p=>[p.name,async()=>{if(!p.songs.includes(cur))p.songs.push(cur);await put('pls',p)}]):[['No setlists yet',()=>{}]]);return 'keep'}],
   ['Delete song',async()=>{if(confirm('Delete this song?')){const id=cur;cur=null;reader.classList.remove('open');bar.classList.remove('show');await del('songs',id);await del('ann',id);for(const p of pls){p.songs=p.songs.filter(i=>i!=id);await put('pls',p)}await load();render()}}]]);
- else if(a=='newpl'){const n=prompt('Playlist name');if(n){await put('pls',{id:uid(),name:n,songs:[]});await load();render()}}
+ else if(a=='newpl'){const n=prompt('Setlist name');if(n){await put('pls',{id:uid(),name:n,songs:[]});await load();render()}}
  else if(a=='pl'){view={t:'pl',id:d.id};render()}
  else if(a=='pick')picker(pl());
  else if(a=='rm'){const p=pl();p.songs=p.songs.filter(i=>i!=d.id);await put('pls',p);render()}
  else if(a=='ren'){const p=pl(),n=prompt('Rename',p.name);if(n){p.name=n;await put('pls',p);await load();render()}}
- else if(a=='delpl'){if(confirm('Delete this playlist? (Songs stay.)')){await del('pls',view.id);await load();view={t:'pls'};render()}}
+ else if(a=='delpl'){if(confirm('Delete this setlist? (Songs stay.)')){await del('pls',view.id);await load();view={t:'pls'};render()}}
  else if(a=='shpl'){const p=pl(),j={setlist:1,name:p.name,songs:p.songs.map(i=>songs.find(s=>s.id==i)).filter(Boolean).map(s=>({title:s.title,artist:s.artist}))};
   shareFile(new File([JSON.stringify(j)],cleanName(p.name)+'.json',{type:'application/json'}))}
  else if(a=='impl')$('#fp').click();
@@ -258,7 +299,7 @@ $('#fp').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.valu
   j.songs.forEach(x=>{const m=songs.find(s=>k(s)==k(x))||songs.find(s=>s.title.toLowerCase()==x.title.toLowerCase());m?ids.push(m.id):miss.push(x.title)});
   await put('pls',{id:uid(),name:j.name,songs:ids});await load();render();
   if(miss.length)alert(`Imported ${ids.length} of ${j.songs.length}. Missing songs (add the PDFs, then re-import):\n\n`+miss.join('\n'))
- }catch{alert('That isn’t a playlist file.')}};
+ }catch{alert('That isn’t a setlist file.')}};
 // ---- screen stays on ----
 let wl;const lock=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')lock()});
