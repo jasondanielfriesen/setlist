@@ -1,5 +1,5 @@
 // Bump the version number whenever you change index.html (also shown in Settings > Version).
-const C='setlist-v12';
+const C='setlist-v13';
 const A=['./','index.html','manifest.json',
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
