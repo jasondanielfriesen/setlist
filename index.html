@@ -51,8 +51,8 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 .row{display:flex;flex-direction:column;padding:12px 4px;border-bottom:1px solid var(--card);position:relative}
 .row small,.mut{color:var(--mut)}
 .row button{position:absolute;right:0;top:8px}
-#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;transform:translateX(100%);transition:transform .25s;-webkit-overflow-scrolling:touch}
-#reader.open{transform:none}
+#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;-webkit-overflow-scrolling:touch}
+#reader.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .45s ease}
 #pages{position:relative;transition:opacity .15s;padding-bottom:env(safe-area-inset-bottom)}
 #bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
 #bar.show{transform:none}#bar button{pointer-events:auto;font-size:calc(28px*var(--ui,1));min-width:calc(58px*var(--ui,1));height:calc(58px*var(--ui,1));border-radius:10px;background:var(--on);color:var(--onfg);box-shadow:0 2px 12px #0006;line-height:1}
@@ -72,6 +72,7 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 <div id="sbar"></div>
 <div id="tools"><button data-a=m data-m=p>✎ Pen</button><button data-a=m data-m=h>Highlight</button><button data-a=m data-m=t>Text</button><button data-a=m data-m=e>Erase</button><button data-a=m data-m=s>✋ Scroll</button><button data-a=undo>Undo</button><button data-a=done class=on>Done</button></div>
 <input id="f" type="file" accept="application/pdf" multiple hidden>
+<input id="fr" type="file" accept="application/pdf" hidden>
 <input id="fp" type="file" accept=".json,application/json" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
@@ -85,7 +86,12 @@ let db,songs=[],pls=[],view={t:'songs'},q='',tags=[],cur=null,ctx=[];
 const open=()=>new Promise(r=>{const o=indexedDB.open('setlist',2);o.onupgradeneeded=()=>{const d=o.result;['songs','pls','ann'].forEach(n=>d.objectStoreNames.contains(n)||d.createObjectStore(n,{keyPath:'id'}))};o.onsuccess=()=>{db=o.result;r()}});
 const tx=(s,m,f)=>new Promise((res,rej)=>{const t=db.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)});
 const put=(s,v)=>tx(s,'readwrite',o=>o.put(v)),del=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
-async function load(){bust();songs=(await tx('songs','readonly',o=>o.getAll())).sort((a,b)=>a.title.localeCompare(b.title));pls=(await tx('pls','readonly',o=>o.getAll())).sort((a,b)=>a.name.localeCompare(b.name))}
+const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+const addedOf=s=>s.added||parseInt(String(s.id).slice(0,8),36)||0;
+const SORTS={'name-asc':'Name, A → Z','name-desc':'Name, Z → A','date-desc':'Date added, newest first','date-asc':'Date added, oldest first'};
+function sortSongs(){const m=localStorage.sort||'name-asc',d=m.endsWith('desc')?-1:1;
+ songs.sort(m.startsWith('name')?(a,b)=>d*collator.compare(a.title,b.title)||(a.id<b.id?-1:1):(a,b)=>d*(addedOf(a)-addedOf(b))||(a.id<b.id?-1:1))}
+async function load(){bust();songs=await tx('songs','readonly',o=>o.getAll());sortSongs();pls=(await tx('pls','readonly',o=>o.getAll())).sort((a,b)=>collator.compare(a.name,b.name));tags=tags.filter(t=>songs.some(x=>x.tags.includes(t)))}
 // ---- views ----
 function filtered(){const n=q.toLowerCase();return songs.filter(s=>tags.every(t=>s.tags.includes(t))&&(!n||(s.title+' '+s.artist).toLowerCase().includes(n)))}
 const row=(s,x='')=>{const i=`<b>${esc(s.title)}</b><small>${esc([s.artist,...s.tags].filter(Boolean).join(' · '))}</small>`;
@@ -137,7 +143,8 @@ const fit=()=>{reader.style.overflowY=reader.scrollHeight<=reader.clientHeight+2
 let rt;function closeReader(){clearTimeout(rt);document.body.classList.remove('reading');reader.classList.remove('open')}
 function show(id){cur=id;const b=use(id),el=b.el;
  if(box!==el){box.removeAttribute('id');box.replaceWith(el);box=el}
- el.removeAttribute('style');el.id='pages';reader.scrollTop=0;reader.classList.add('open');clearTimeout(rt);rt=setTimeout(()=>document.body.classList.add('reading'),320);
+ el.removeAttribute('style');el.id='pages';reader.scrollTop=0;clearTimeout(rt);
+ b.first.then(()=>{if(cur!=id)return;reader.classList.add('open');clearTimeout(rt);rt=setTimeout(()=>document.body.classList.add('reading'),450)});
  b.done.then(()=>{if(cur==id&&box===el){loadAnn(id);fit();warm()}})}
 // ---- finger-tracking swipe between songs ----
 let busy=false,T=null,D=null;
@@ -202,15 +209,16 @@ function pop(a,html,k){const p=$('#pop'),r=a.getBoundingClientRect(),right=r.lef
  p.classList.remove('in');void p.offsetWidth;p.classList.add('in')}
 const unpop=()=>{$('#pop').style.display=$('#pb').style.display='none'};
 function menu(a,items){PI=items;pop(a,items.map((x,i)=>`<button class=it data-a=pi data-i=${i}>${esc(x[0])}</button>`).join(''))}
-const allTags=()=>[...new Set([...songs.flatMap(s=>s.tags),...JSON.parse(localStorage.xtags||'[]')])].sort((a,b)=>a.localeCompare(b));
-const tagsHtml=()=>'<button class=it data-a=newtag>+ New tag…</button>'+(allTags().map(x=>`<button class="it ${tags.includes(x)?'sel':''}" data-a=tagsel data-t="${esc(x)}">${esc(x)}${tags.includes(x)?' ✓':''}</button>`).join('')||'<div class=ph>No tags yet</div>');
-function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Setlists</button>`+(v.t=='songs'?`<button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
+localStorage.removeItem('xtags');
+const allTags=()=>[...new Set(songs.flatMap(s=>s.tags))].sort((a,b)=>a.localeCompare(b));
+const tagsHtml=()=>allTags().map(x=>`<button class="it ${tags.includes(x)?'sel':''}" data-a=tagsel data-t="${esc(x)}">${esc(x)}${tags.includes(x)?' ✓':''}</button>`).join('')||'<div class=ph>No tags yet. Add tags to songs and they appear here.</div>';
+function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Setlists</button>`+(v.t=='songs'?`<button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button><button data-a=sortmenu>Sort ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
 function refTags(){const r=$('#tabrow');if(r)r.innerHTML=tabsHtml();if($('#list'))list();const p=$('#pop');if(p.style.display=='block'&&p.dataset.k=='tags')p.innerHTML=tagsHtml()}
 function settingsHtml(){const g=(k,d)=>localStorage[k]||d,seg=(k,o,c)=>`<div class=seg>${o.map(([v,l])=>`<button data-a=set data-k=${k} data-v=${v} class="${c==v?'on':''}">${l}</button>`).join('')}</div>`;
  return `<div class=ph>Appearance</div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']],g('theme','auto'))}<div class=ph>Theme</div>${seg('th',Object.entries(THEMES),g('th','classic'))}<div class=ph>Font</div>`
  +Object.entries(FONTS).map(([v,f])=>`<button class="it ${g('font','system')==v?'sel':''}" style="font-family:${f[1]}" data-a=set data-k=font data-v=${v}>${f[0]}${g('font','system')==v?' ✓':''}</button>`).join('')
- +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 13</div>`}
-const extra=()=>{const s=songs.find(x=>x.id==cur);return [['Annotate (draw / notes)',()=>{bar.classList.remove('show');setMode('p')}],...(s.text!=null?[]:[['Convert to editable text',convert]])]};
+ +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 14</div>`}
+const extra=()=>{const s=songs.find(x=>x.id==cur);return [['Annotate (draw / notes)',()=>{bar.classList.remove('show');setMode('p')}],...(s.text!=null?[]:[['Convert to editable text',convert],['Replace PDF…',()=>$('#fr').click()]])]};
 // ---- annotations ----
 const NS='http://www.w3.org/2000/svg';let A={s:[],n:[]},mode=null,hist=[];
 async function loadAnn(id){const a=await tx('ann','readonly',o=>o.get(id));if(cur!=id)return;A=a||{id,s:[],n:[]};hist=[];drawAnn()}
@@ -281,22 +289,26 @@ function editor(s,o={}){const e=$('#ed'),b=o.batch||o.addTags;s=s||(b?{tags:[]}:
   else{const t=$('#et').value.trim();if(!t)return alert('Add a title first');Object.assign(s,{title:t,artist:$('#ea').value.trim(),tags:[...sel]});if(txt)s.text=$('#ex').value;await put('songs',s)}
   e.style.display='none';await load();render();if(!b&&cur==s.id&&reader.classList.contains('open'))show(s.id)}}
 // ---- drag to reorder ----
-let lastDrag=0;
-document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('[data-g]');if(!g)return;
- const row=g.closest('.row'),host=row.parentElement,z=+(localStorage.ui||1);
- e.preventDefault();g.setPointerCapture(e.pointerId);row.classList.add('lift');
- const grab=e.clientY-row.getBoundingClientRect().top;let y=e.clientY;
- const mid=n=>{const b=n.getBoundingClientRect();return b.top+b.height/2};
- const upd=()=>{row.style.transform='none';
-  for(;;){const c=y-grab+row.getBoundingClientRect().height/2,pv=row.previousElementSibling,nx=row.nextElementSibling;
-   if(pv&&pv.classList.contains('d')&&c<mid(pv))host.insertBefore(row,pv);
-   else if(nx&&nx.classList.contains('d')&&c>mid(nx))host.insertBefore(nx,row);else break}
-  row.style.transform=`translateY(${(y-grab-row.getBoundingClientRect().top)/z}px)`};
- const iv=setInterval(()=>{if(y<(document.querySelector('.top')?.getBoundingClientRect().bottom||0)+50)scrollBy(0,-14);else if(y>innerHeight-90)scrollBy(0,14);upd()},16);
- g.onpointermove=ev=>{y=ev.clientY};
- g.onpointerup=g.onpointercancel=async()=>{clearInterval(iv);g.onpointermove=g.onpointerup=g.onpointercancel=null;
-  row.classList.remove('lift');row.style.transform='';lastDrag=Date.now();
-  const p=pls.find(x=>x.id==view.id);if(p){p.songs=[...host.querySelectorAll('.row.d')].map(r=>r.dataset.id);await put('pls',p)}}});
+let lastDrag=0,DR=null;
+document.addEventListener('touchmove',e=>{if(DR)e.preventDefault()},{passive:false});
+document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('[data-g]');if(!g||DR)return;
+ const row=g.closest('.row'),host=row.parentElement,rows=[...host.querySelectorAll('.row.d')],i0=rows.indexOf(row),z=+(localStorage.ui||1);
+ e.preventDefault();DR={};
+ const sy=scrollY,R=rows.map(r=>{const b=r.getBoundingClientRect();return{top:b.top+sy,h:b.height}}),h=R[i0].h;
+ let y=e.clientY,t=i0;row.classList.add('lift');rows.forEach(r=>{if(r!==row)r.style.transition='transform .16s ease'});
+ try{g.setPointerCapture(e.pointerId)}catch{}
+ const upd=()=>{const dy=(y+scrollY)-(e.clientY+sy);row.style.transform=`translateY(${dy/z}px)`;
+  const c=R[i0].top+dy+h/2;t=0;R.forEach((q,k)=>{if(k!==i0&&q.top+q.h/2<c)t++});
+  rows.forEach((r,k)=>{if(k===i0)return;const sh=k>i0&&k<=t?-h:k<i0&&k>=t?h:0;r.style.transform=sh?`translateY(${sh/z}px)`:''})};
+ const iv=setInterval(()=>{const tb=document.querySelector('.top')?.getBoundingClientRect().bottom||0;
+  if(y<tb+50)scrollBy(0,-14);else if(y>innerHeight-90)scrollBy(0,14);upd()},16);
+ const move=ev=>{y=ev.clientY};
+ const end=async()=>{if(!DR)return;DR=null;clearInterval(iv);removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+  rows.forEach(r=>{r.style.transition='none';r.style.transform=''});row.classList.remove('lift');lastDrag=Date.now();
+  if(t!==i0){const o=rows.slice();o.splice(i0,1);o.splice(t,0,row);o.forEach(r=>host.appendChild(r))}
+  rows.forEach(r=>r.style.transition='');
+  const p=pls.find(x=>x.id==view.id);if(p){p.songs=[...host.querySelectorAll('.row.d')].map(r=>r.dataset.id);await put('pls',p)}};
+ addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);upd()});
 // ---- swipe a song row to reveal actions (Songs list only) ----
 let openRow=null,SW=null;
 const acts=row=>row.nextElementSibling,AW=row=>acts(row).offsetWidth;
@@ -333,9 +345,9 @@ document.addEventListener('click',async e=>{
  else if(a=='tagsel'){const i=tags.indexOf(d.t);i<0?tags.push(d.t):tags.splice(i,1);refTags()}
  else if(a=='untag'){tags=tags.filter(x=>x!=d.t);refTags()}
  else if(a=='unpop')unpop();
+ else if(a=='sortmenu'){const c=localStorage.sort||'name-asc';menu(t,Object.entries(SORTS).map(([k,l])=>[(k==c?'✓ ':'')+l,()=>{localStorage.sort=k;sortSongs();render()}]))}
  else if(a=='pcancel')unpop();
  else if(a=='pok'){const v=$('#pi').value.trim(),f=ASK;unpop();if(v&&f)f(v)}
- else if(a=='newtag'){const an=document.querySelector('#tabrow [data-a=tagmenu]')||t;askPop(an,'New tag','','Create',v=>{if(!allTags().some(z=>z.toLowerCase()==v.toLowerCase())){const e=JSON.parse(localStorage.xtags||'[]');e.push(v);localStorage.xtags=JSON.stringify(e)}pop(an,tagsHtml(),'tags')})}
  else if(a=='swpl')plMenu(t,[d.id],()=>{closeRow();render()});
  else if(a=='swtag')tagMenu(t,[d.id],()=>closeRow());
  else if(a=='swdel'){const x=songs.find(z=>z.id==d.id);if(x&&confirm('Delete “'+x.title+'”? This can’t be undone.')){await del('songs',x.id);await del('ann',x.id);for(const p of pls){p.songs=p.songs.filter(i=>i!=x.id);await put('pls',p)}await load();render()}}
@@ -371,6 +383,8 @@ document.addEventListener('click',async e=>{
 });
 $('#f').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;
  const b=await Promise.all(fs.map(async f=>({name:f.name,buf:await f.arrayBuffer()})));e.target.value='';editor(null,{batch:b})};
+$('#fr').onchange=async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();e.target.value='';
+ const id=cur,x=songs.find(z=>z.id==id);if(!x)return;x.data=buf;await put('songs',x);await load();render();show(id)};
 $('#fp').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
  try{const j=JSON.parse(await f.text());if(!j.setlist)throw 0;const k=s=>(s.title+'|'+(s.artist||'')).toLowerCase(),miss=[],ids=[];
   j.songs.forEach(x=>{const m=songs.find(s=>k(s)==k(x))||songs.find(s=>s.title.toLowerCase()==x.title.toLowerCase());m?ids.push(m.id):miss.push(x.title)});
