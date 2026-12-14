@@ -1,5 +1,5 @@
 // Bump the version number whenever you change index.html so devices pick up the update.
-const C='setlist-v10';
+const C='setlist-v11';
 const A=['./','index.html','manifest.json',
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
