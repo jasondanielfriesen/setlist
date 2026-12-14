@@ -207,7 +207,7 @@ function refTags(){const r=$('#tabrow');if(r)r.innerHTML=tabsHtml();if($('#list'
 function settingsHtml(){const g=(k,d)=>localStorage[k]||d,seg=(k,o,c)=>`<div class=seg>${o.map(([v,l])=>`<button data-a=set data-k=${k} data-v=${v} class="${c==v?'on':''}">${l}</button>`).join('')}</div>`;
  return `<div class=ph>Appearance</div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']],g('theme','auto'))}<div class=ph>Theme</div>${seg('th',Object.entries(THEMES),g('th','classic'))}<div class=ph>Font</div>`
  +Object.entries(FONTS).map(([v,f])=>`<button class="it ${g('font','system')==v?'sel':''}" style="font-family:${f[1]}" data-a=set data-k=font data-v=${v}>${f[0]}${g('font','system')==v?' ✓':''}</button>`).join('')
- +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}`}
+ +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 12</div>`}
 const extra=()=>{const s=songs.find(x=>x.id==cur);return [['Annotate (draw / notes)',()=>{bar.classList.remove('show');setMode('p')}],...(s.text!=null?[]:[['Convert to editable text',convert]])]};
 // ---- annotations ----
 const NS='http://www.w3.org/2000/svg';let A={s:[],n:[]},mode=null,hist=[];
@@ -374,5 +374,7 @@ let lw=innerWidth,rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeo
 // ---- start ----
 (async()=>{await open();await load();render();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')})();
+ if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reader.classList.contains('open'))location.reload()})}})();
 </script></body></html>
