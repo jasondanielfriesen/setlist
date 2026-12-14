@@ -4,6 +4,12 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v12: Reliable updates
+- Fixes updates not appearing on the iPad after uploading a new version: the app now downloads fresh copies straight from the server when it updates, instead of possibly re-saving the old ones from the browser's cache.
+- Each launch now also quietly checks for newer files and uses them on the next launch, even if the version number wasn't changed.
+- The app reloads itself when an update finishes installing (unless a song is open).
+- The version number is shown at the bottom of the settings menu (⋯ on the main screens).
+
 ## v11: Swipe action styling
 - The **+ Setlist**, **+ Tags** and **Delete** buttons revealed by swiping a song now match the other buttons (rounded corners, subtle fill, theme-coloured text) in every theme and mode. Delete stays red.
 
