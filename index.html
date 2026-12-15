@@ -22,6 +22,7 @@
 .row.sl.picked .cb{background:var(--on);border-color:var(--on)}
 #sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--card);border-radius:18px;box-shadow:0 4px 20px #0006;max-width:96vw}
 #sbar span{color:var(--mut);padding:0 6px}#sbar button:disabled{opacity:.4}#sbar [data-a=sbdel]{background:#b3261e;color:#fff}
+.pg{padding-top:10px}
 body.reading #main{visibility:hidden}body.reading{overflow:hidden}
 .row{transition:background .25s}.row:active{background:var(--card)}.sw>.row{transition:transform .25s cubic-bezier(.22,.8,.3,1),background .25s}.sw>.row:active{background:var(--card)}
 #pop input{background:var(--bg)}
@@ -54,7 +55,7 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 #reader{position:fixed;inset:0;z-index:7;background:var(--bg);overflow:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;-webkit-overflow-scrolling:touch}
 #reader.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .45s ease}
 #pages{position:relative;transition:opacity .15s;padding-bottom:env(safe-area-inset-bottom)}
-#bar{position:fixed;top:0;left:0;right:0;z-index:8;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
+#bar{position:fixed;top:0;left:0;right:0;z-index:8;display:flex;justify-content:space-between;padding:calc(max(12px,env(safe-area-inset-top)) + 30px) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
 #bar.show{transform:none}#bar button{pointer-events:auto;font-size:calc(28px*var(--ui,1));min-width:calc(58px*var(--ui,1));height:calc(58px*var(--ui,1));border-radius:10px;background:var(--on);color:var(--onfg);box-shadow:0 2px 12px #0006;line-height:1}
 #sheet{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:9}
 #sheet>div{background:var(--card);width:min(520px,92%);max-height:78%;overflow:hidden;border-radius:20px;padding:16px;box-shadow:0 14px 50px #0009;display:flex;flex-direction:column;gap:10px}
@@ -121,7 +122,7 @@ let onReady=()=>{};const ready=()=>{const f=onReady;onReady=()=>{};f()};
 // song cache: current song plus its neighbours are rendered ahead of time
 const pre={};
 function bust(){for(const k in pre){pre[k].el._x=1;delete pre[k]}}
-function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>x.id==id);let f;const first=new Promise(r=>f=r);first.then(()=>{el._ok=1});
+function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>x.id==id);el.className='pg';let f;const first=new Promise(r=>f=r);first.then(()=>{el._ok=1});
  const done=(async()=>{
   if(s.text!=null){el.innerHTML=`<div class="txt${s.mono?' mono':''}">${esc(s.text)}</div>`;f();return}
   const pdf=await pdfjsLib.getDocument({data:s.data.slice(0)}).promise;
@@ -217,7 +218,7 @@ function refTags(){const r=$('#tabrow');if(r)r.innerHTML=tabsHtml();if($('#list'
 function settingsHtml(){const g=(k,d)=>localStorage[k]||d,seg=(k,o,c)=>`<div class=seg>${o.map(([v,l])=>`<button data-a=set data-k=${k} data-v=${v} class="${c==v?'on':''}">${l}</button>`).join('')}</div>`;
  return `<div class=ph>Appearance</div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']],g('theme','auto'))}<div class=ph>Theme</div>${seg('th',Object.entries(THEMES),g('th','classic'))}<div class=ph>Font</div>`
  +Object.entries(FONTS).map(([v,f])=>`<button class="it ${g('font','system')==v?'sel':''}" style="font-family:${f[1]}" data-a=set data-k=font data-v=${v}>${f[0]}${g('font','system')==v?' ✓':''}</button>`).join('')
- +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 15</div>`}
+ +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 16</div>`}
 const extra=()=>{const s=songs.find(x=>x.id==cur);return [['Annotate (draw / notes)',()=>{bar.classList.remove('show');setMode('p')}],...(s.text!=null?[]:[['Convert to editable text',convert],['Replace PDF…',()=>$('#fr').click()]])]};
 // ---- annotations ----
 const NS='http://www.w3.org/2000/svg';let A={s:[],n:[]},mode=null,hist=[];
@@ -226,8 +227,8 @@ const saveAnn=()=>put('ann',A);
 const paint=v=>v.innerHTML=A.s.map(k=>`<polyline points="${k.p}" fill=none stroke=${k.k=='h'?'#ffd60a':'#ff3b30'} stroke-opacity=${k.k=='h'?.4:1} stroke-width=${k.k=='h'?.02:.003} stroke-linecap=round stroke-linejoin=round />`).join('')+A.n.map(n=>`<text x=${n.x} y=${n.y} font-size=.028 fill=#ff3b30 font-weight=600 style="font-family:-apple-system,sans-serif">${esc(n.t)}</text>`).join('');
 function drawAnn(){
  box.querySelector('svg')?.remove();const w=box.clientWidth||1,v=document.createElementNS(NS,'svg');
- v.setAttribute('viewBox',`0 0 1 ${box.scrollHeight/w}`);v.setAttribute('preserveAspectRatio','none');
- v.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;pointer-events:'+(mode&&mode!='s'?'auto':'none');
+ const cs=getComputedStyle(box),padT=parseFloat(cs.paddingTop)||0,annH=box.scrollHeight-padT-(parseFloat(cs.paddingBottom)||0);v.setAttribute('viewBox',`0 0 1 ${annH/w}`);v.setAttribute('preserveAspectRatio','none');
+ v.style.cssText=`position:absolute;left:0;top:${padT}px;width:100%;height:${annH}px;touch-action:none;pointer-events:`+(mode&&mode!='s'?'auto':'none');
  paint(v);box.appendChild(v);let st=null;
  const pt=e=>{const r=v.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width]};
  const erase=(x,y)=>{const n0=A.s.length+A.n.length;
