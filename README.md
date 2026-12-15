@@ -4,6 +4,10 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v16: Clear of the status-bar blur
+- The back and ⋯ buttons in song view sit lower, level with (or just below) the titles on the Songs and Setlists screens.
+- PDFs and typed lyrics start 10 pixels lower so the first line clears the blur. Existing pen strokes and notes stay aligned with the page.
+
 ## v15: Song fade-in polish
 - The song view now sits above the pinned header, so the Songs / Setlists / Tags / Sort / New song buttons are covered by the fading-in song at the same moment as the list, instead of lingering.
 - Possible fix for the dark line on the right edge when opening a song: scrolling is kept switched off until the song is fully visible, so iPadOS no longer flashes its scroll indicator, and PDF pages are now always exactly the screen's width.
