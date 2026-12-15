@@ -34,7 +34,7 @@ body.reading #main{visibility:hidden}body.reading{overflow:hidden}
 .seg{display:flex;gap:6px;align-items:center}.seg button{flex:1}.seg span{min-width:52px;text-align:center}
 #tf{display:flex;flex-direction:column;gap:8px}.sug{display:flex;gap:8px;flex-wrap:wrap;max-height:130px;overflow:auto}
 .txt.mono{font-family:ui-monospace,Menlo,monospace;font-size:calc(var(--fs,28px)*.65);white-space:pre}
-#tools{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6;display:none;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:var(--bg);border-radius:14px;box-shadow:0 2px 12px #0005}
+#tools{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;display:none;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:var(--bg);border-radius:14px;box-shadow:0 2px 12px #0005}
 #ed{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;gap:8px;padding:max(12px,env(safe-area-inset-top)) 16px 12px}
 #ed textarea{flex:1;font:inherit;padding:12px;border-radius:10px;border:0;background:var(--card);color:var(--fg);resize:none}
 *{box-sizing:border-box}
@@ -51,10 +51,10 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:0;back
 .row{display:flex;flex-direction:column;padding:12px 4px;border-bottom:1px solid var(--card);position:relative}
 .row small,.mut{color:var(--mut)}
 .row button{position:absolute;right:0;top:8px}
-#reader{position:fixed;inset:0;background:var(--bg);overflow:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;-webkit-overflow-scrolling:touch}
+#reader{position:fixed;inset:0;z-index:7;background:var(--bg);overflow:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;-webkit-overflow-scrolling:touch}
 #reader.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .45s ease}
 #pages{position:relative;transition:opacity .15s;padding-bottom:env(safe-area-inset-bottom)}
-#bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
+#bar{position:fixed;top:0;left:0;right:0;z-index:8;display:flex;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 14px 10px;transform:translateY(-120%);transition:transform .2s;pointer-events:none}
 #bar.show{transform:none}#bar button{pointer-events:auto;font-size:calc(28px*var(--ui,1));min-width:calc(58px*var(--ui,1));height:calc(58px*var(--ui,1));border-radius:10px;background:var(--on);color:var(--onfg);box-shadow:0 2px 12px #0006;line-height:1}
 #sheet{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:9}
 #sheet>div{background:var(--card);width:min(520px,92%);max-height:78%;overflow:hidden;border-radius:20px;padding:16px;box-shadow:0 14px 50px #0009;display:flex;flex-direction:column;gap:10px}
@@ -130,7 +130,7 @@ function build(id,isPre){const el=document.createElement('div'),s=songs.find(x=>
   for(let i=1;i<=pdf.numPages;i++){
    const p=await pdf.getPage(i);if(el._x)return;
    const sc=w/p.getViewport({scale:1}).width,v=p.getViewport({scale:sc*dpr}),c=document.createElement('canvas');
-   c.width=v.width;c.height=v.height;c.style.cssText=`width:${w}px;display:block`;el.appendChild(c);
+   c.width=v.width;c.height=v.height;c.style.cssText='width:100%;display:block';el.appendChild(c);
    await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(i==1)f()}
  })().catch(()=>f());
  return{el,first,done}}
@@ -139,12 +139,12 @@ const use=id=>{let b=get(id);if(b.el._skip){delete pre[id];b=get(id)}return b};
 function warm(){const i=ctx.indexOf(cur),keep=[cur,ctx[i-1],ctx[i+1]].filter(Boolean);
  for(const k in pre)if(!keep.includes(k)){pre[k].el._x=1;delete pre[k]}
  keep.forEach(k=>{if(k!=cur)get(k,true)})}
-const fit=()=>{reader.style.overflowY=reader.scrollHeight<=reader.clientHeight+2?'hidden':'auto'};
-let rt;function closeReader(){clearTimeout(rt);document.body.classList.remove('reading');reader.classList.remove('open')}
+const fit=()=>{const w=reader.classList.contains('open')&&reader.scrollHeight>reader.clientHeight+2?'auto':'hidden';if(reader.style.overflowY!==w)reader.style.overflowY=w};
+let rt;function closeReader(){clearTimeout(rt);document.body.classList.remove('reading');reader.classList.remove('open');reader.style.overflowY='hidden'}
 function show(id){cur=id;const b=use(id),el=b.el;
  if(box!==el){box.removeAttribute('id');box.replaceWith(el);box=el}
- el.removeAttribute('style');el.id='pages';reader.scrollTop=0;clearTimeout(rt);
- b.first.then(()=>{if(cur!=id)return;reader.classList.add('open');clearTimeout(rt);rt=setTimeout(()=>document.body.classList.add('reading'),450)});
+ el.removeAttribute('style');el.id='pages';if(reader.scrollTop)reader.scrollTop=0;clearTimeout(rt);
+ b.first.then(()=>{if(cur!=id)return;reader.classList.add('open');clearTimeout(rt);rt=setTimeout(()=>{document.body.classList.add('reading');fit()},500)});
  b.done.then(()=>{if(cur==id&&box===el){loadAnn(id);fit();warm()}})}
 // ---- finger-tracking swipe between songs ----
 let busy=false,T=null,D=null;
@@ -212,12 +212,12 @@ function menu(a,items){PI=items;pop(a,items.map((x,i)=>`<button class=it data-a=
 localStorage.removeItem('xtags');
 const allTags=()=>[...new Set(songs.flatMap(s=>s.tags))].sort((a,b)=>a.localeCompare(b));
 const tagsHtml=()=>allTags().map(x=>`<button class="it ${tags.includes(x)?'sel':''}" data-a=tagsel data-t="${esc(x)}">${esc(x)}${tags.includes(x)?' ✓':''}</button>`).join('')||'<div class=ph>No tags yet. Add tags to songs and they appear here.</div>';
-function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Setlists</button>`+(v.t=='songs'?`<button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button><button data-a=sortmenu>Sort ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
+function tabsHtml(){const v=view;return `<button data-a=tab data-v=songs class="${v.t=='songs'?'on':''}">Songs</button><button data-a=tab data-v=pls class="${v.t!='songs'?'on':''}">Setlists</button>`+(v.t=='songs'?`<button data-a=sortmenu>Sort ▾</button><button data-a=tagmenu>Tags${tags.length?' ('+tags.length+')':''} ▾</button>`+tags.map(x=>`<button class=on data-a=untag data-t="${esc(x)}">${esc(x)} ✕</button>`).join(''):'')}
 function refTags(){const r=$('#tabrow');if(r)r.innerHTML=tabsHtml();if($('#list'))list();const p=$('#pop');if(p.style.display=='block'&&p.dataset.k=='tags')p.innerHTML=tagsHtml()}
 function settingsHtml(){const g=(k,d)=>localStorage[k]||d,seg=(k,o,c)=>`<div class=seg>${o.map(([v,l])=>`<button data-a=set data-k=${k} data-v=${v} class="${c==v?'on':''}">${l}</button>`).join('')}</div>`;
  return `<div class=ph>Appearance</div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']],g('theme','auto'))}<div class=ph>Theme</div>${seg('th',Object.entries(THEMES),g('th','classic'))}<div class=ph>Font</div>`
  +Object.entries(FONTS).map(([v,f])=>`<button class="it ${g('font','system')==v?'sel':''}" style="font-family:${f[1]}" data-a=set data-k=font data-v=${v}>${f[0]}${g('font','system')==v?' ✓':''}</button>`).join('')
- +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 14</div>`}
+ +`<div class=ph>Song text size</div><div class=seg><button data-a=adj data-k=fs data-d=-4>A−</button><span>${g('fs',28)}</span><button data-a=adj data-k=fs data-d=4>A+</button></div><div class=ph>Interface size</div><div class=seg><button data-a=adj data-k=ui data-d=-.1>−</button><span>${Math.round(g('ui',1)*100)}%</span><button data-a=adj data-k=ui data-d=.1>+</button></div><div class=ph>PDFs in dark mode</div>${seg('inv',[['on','Invert'],['off','Original']],inv()?'on':'off')}<div class=ph>Version 15</div>`}
 const extra=()=>{const s=songs.find(x=>x.id==cur);return [['Annotate (draw / notes)',()=>{bar.classList.remove('show');setMode('p')}],...(s.text!=null?[]:[['Convert to editable text',convert],['Replace PDF…',()=>$('#fr').click()]])]};
 // ---- annotations ----
 const NS='http://www.w3.org/2000/svg';let A={s:[],n:[]},mode=null,hist=[];
