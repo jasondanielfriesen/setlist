@@ -4,6 +4,11 @@ Hey all! For full disclosure I built this in Claude (just the chatbot, not in Cl
 
 An offline-first lyrics and chord-chart reader for iPad, installed as a PWA. Songs, setlists and annotations are stored on the device. Version numbers match the cache version in `sw.js`.
 
+## v15: Song fade-in polish
+- The song view now sits above the pinned header, so the Songs / Setlists / Tags / Sort / New song buttons are covered by the fading-in song at the same moment as the list, instead of lingering.
+- Possible fix for the dark line on the right edge when opening a song: scrolling is kept switched off until the song is fully visible, so iPadOS no longer flashes its scroll indicator, and PDF pages are now always exactly the screen's width.
+- **Sort** moved between Setlists and Tags, so selected tag chips sit right beside the Tags button.
+
 ## v14: Sorting, steadier reordering, replace PDF
 - **Sort** button next to Tags on the Songs screen: by name (numbers sort properly, so 2 comes before 10) or date added, each ascending or descending. Your choice is remembered.
 - **Drag to reorder** in setlists rewritten: the rows no longer jitter or lock up, including when songs have different heights, and the drag always finishes cleanly.
